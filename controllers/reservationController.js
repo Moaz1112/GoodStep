@@ -35,9 +35,7 @@ const createReservation = async (req, res) => {
             [userId, activityId]
         );
 
-        if (reservations.length > 0 &&
-            reservations[0].STATUS !== 'Cancelled') {
-
+        if (reservations.length > 0 && reservations[0].STATUS !== 'Cancelled') {
             await connection.rollback();
 
             return res.status(409).json({
@@ -133,10 +131,8 @@ const cancelReservation = async (req, res) => {
 
     try {
         const query = `
-            UPDATE RESERVATIONS
-            SET STATUS = 'Cancelled'
-            WHERE ID = ? AND USER_ID = ?
-                AND STATUS = 'Registered'
+            UPDATE RESERVATIONS SET STATUS = 'Cancelled'
+            WHERE ID = ? AND USER_ID = ? AND STATUS = 'Registered'
         `;
 
         const [result] = await db.query(query, [id, userId]);
@@ -166,10 +162,8 @@ const retrieveAllReservations = async (req, res) => {
                 a.TITLE, a.CAUSE, a.ACTIVITY_DATE,
                 a.START_TIME, a.END_TIME
             FROM RESERVATIONS AS r
-            INNER JOIN USERS AS u
-                ON r.USER_ID = u.ID
-            INNER JOIN ACTIVITIES AS a
-                ON r.ACTIVITY_ID = a.ID
+            INNER JOIN USERS AS u ON r.USER_ID = u.ID
+            INNER JOIN ACTIVITIES AS a ON r.ACTIVITY_ID = a.ID
         `;
 
         const [reservations] = await db.query(query);
@@ -205,8 +199,7 @@ const updateReservation = async (req, res) => {
 
     try {
         const query = `
-            UPDATE RESERVATIONS
-            SET STATUS = ?
+            UPDATE RESERVATIONS SET STATUS = ?
             WHERE ID = ? AND STATUS = 'Registered'
         `;
 
@@ -229,10 +222,106 @@ const updateReservation = async (req, res) => {
     }
 };
 
+const retrieveVolunteerHistory = async (req, res) => {
+    const userId = req.user.id;
+
+    try {
+        const query = `
+            SELECT r.ID, r.STATUS,
+                a.TITLE, a.CAUSE, a.LOCATION,
+                a.ACTIVITY_DATE, a.START_TIME, a.END_TIME,
+                (TIME_TO_SEC(a.END_TIME) - TIME_TO_SEC(a.START_TIME)) / 3600 AS HOURS
+            FROM RESERVATIONS AS r
+            INNER JOIN ACTIVITIES AS a
+                ON r.ACTIVITY_ID = a.ID
+            WHERE r.USER_ID = ? AND r.STATUS = 'Completed'
+        `;
+
+        const [history] = await db.query(query, [userId]);
+
+        let totalHours = 0;
+
+        for (let i = 0; i < history.length; i++) {
+            totalHours = totalHours + Number(history[i].HOURS);
+        }
+
+        return res.status(200).json({
+            status: "success",
+            completedActivities: history.length,
+            totalHours: totalHours,
+            data: history
+        });
+
+    } catch (error) {
+        return res.status(500).json({
+            message: "Database error"
+        });
+    }
+};
+
+const retrieveAttendanceReports = async (req, res) => {
+    const date = req.query.date;
+    const cause = req.query.cause;
+
+    if (date !== undefined && typeof date !== 'string') {
+        return res.status(400).json({
+            message: "Invalid date"
+        });
+    }
+
+    if (cause !== undefined && typeof cause !== 'string') {
+        return res.status(400).json({
+            message: "Invalid cause"
+        });
+    }
+
+    try {
+        let query = `
+            SELECT a.ID, a.TITLE, a.CAUSE,
+                a.ACTIVITY_DATE, a.CAPACITY,
+                COUNT(r.ID) AS ATTENDED_VOLUNTEERS
+            FROM ACTIVITIES AS a
+            LEFT JOIN RESERVATIONS AS r
+                ON a.ID = r.ACTIVITY_ID
+                AND r.STATUS = 'Completed'
+        `;
+
+        let values = [];
+
+        if (date && cause) {
+            query = query + " WHERE a.ACTIVITY_DATE = ? AND a.CAUSE = ?";
+            values = [date, cause];
+        } else if (date) {
+            query = query + " WHERE a.ACTIVITY_DATE = ?";
+            values = [date];
+        } else if (cause) {
+            query = query + " WHERE a.CAUSE = ?";
+            values = [cause];
+        }
+
+        query = query + " GROUP BY a.ID";
+
+        const [reports] = await db.query(query, values);
+
+        return res.status(200).json({
+            status: "success",
+            results: reports.length,
+            data: reports
+        });
+
+    } catch (error) {
+        return res.status(500).json({
+            message: "Database error"
+        });
+    }
+};
+
 module.exports = {
     createReservation,
     retrieveMyReservations,
     cancelReservation,
     retrieveAllReservations,
-    updateReservation
+    updateReservation,
+    retrieveVolunteerHistory,
+    retrieveAttendanceReports
 };
