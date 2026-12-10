@@ -2,7 +2,15 @@ const { db } = require('../db');
 
 const retrieveAllActivities = async (req, res) => {
     try {
-        const query = "SELECT * FROM ACTIVITIES";
+        const query = `
+            SELECT a.*, COUNT(r.ID) AS RESERVED_SLOTS,
+                a.CAPACITY - COUNT(r.ID) AS REMAINING_SLOTS
+            FROM ACTIVITIES AS a
+            LEFT JOIN RESERVATIONS AS r
+                ON a.ID = r.ACTIVITY_ID
+                AND r.STATUS != 'Cancelled'
+            GROUP BY a.ID
+        `;
 
         const [activities] = await db.query(query);
 
@@ -29,7 +37,16 @@ const retrieveActivityById = async (req, res) => {
     }
 
     try {
-        const query = "SELECT * FROM ACTIVITIES WHERE ID = ?";
+        const query = `
+            SELECT a.*, COUNT(r.ID) AS RESERVED_SLOTS,
+                a.CAPACITY - COUNT(r.ID) AS REMAINING_SLOTS
+            FROM ACTIVITIES AS a
+            LEFT JOIN RESERVATIONS AS r
+                ON a.ID = r.ACTIVITY_ID
+                AND r.STATUS != 'Cancelled'
+            WHERE a.ID = ?
+            GROUP BY a.ID
+        `;
 
         const [activities] = await db.query(query, [id]);
 
@@ -151,7 +168,38 @@ const updateActivityById = async (req, res) => {
         });
     }
 
+    let connection;
+
     try {
+        connection = await db.getConnection();
+        await connection.beginTransaction();
+
+        const [activities] = await connection.query(
+            "SELECT * FROM ACTIVITIES WHERE ID = ? FOR UPDATE",
+            [id]
+        );
+
+        if (activities.length === 0) {
+            await connection.rollback();
+
+            return res.status(404).json({
+                message: "Activity not found"
+            });
+        }
+
+        const [rows] = await connection.query(
+            "SELECT COUNT(*) AS TOTAL FROM RESERVATIONS WHERE ACTIVITY_ID = ? AND STATUS != 'Cancelled'",
+            [id]
+        );
+
+        if (Number(capacity) < rows[0].TOTAL) {
+            await connection.rollback();
+
+            return res.status(409).json({
+                message: "Capacity cannot be less than existing reservations"
+            });
+        }
+
         const query = `
             UPDATE ACTIVITIES
             SET TITLE = ?,
@@ -165,7 +213,7 @@ const updateActivityById = async (req, res) => {
             WHERE ID = ?
         `;
 
-        const [result] = await db.query(query, [
+        await connection.query(query, [
             title,
             description,
             cause,
@@ -177,20 +225,25 @@ const updateActivityById = async (req, res) => {
             id
         ]);
 
-        if (result.affectedRows === 0) {
-            return res.status(404).json({
-                message: "Activity not found"
-            });
-        }
+        await connection.commit();
 
         return res.status(200).json({
             message: "Activity updated successfully"
         });
 
     } catch (error) {
+        if (connection) {
+            await connection.rollback();
+        }
+
         return res.status(500).json({
             message: "Database error"
         });
+
+    } finally {
+        if (connection) {
+            connection.release();
+        }
     }
 };
 
