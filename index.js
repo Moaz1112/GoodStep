@@ -6,6 +6,7 @@ const cors = require('cors');
 const authRouter = require('./routes/authRouter');
 const userRouter = require('./routes/userRouter');
 const activityRouter = require('./routes/activityRouter');
+const reservationRouter = require('./routes/reservationRouter');
 
 const app = express();
 
@@ -27,6 +28,7 @@ app.use(cookieParser());
 app.use('/auth', limiter, authRouter);
 app.use('/users', userRouter);
 app.use('/activities', activityRouter);
+app.use('/reservations', reservationRouter);
 
 module.exports = {
     app
