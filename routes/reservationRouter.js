@@ -5,7 +5,9 @@ const {
     retrieveMyReservations,
     cancelReservation,
     retrieveAllReservations,
-    updateReservation
+    updateReservation,
+    retrieveVolunteerHistory,
+    retrieveAttendanceReports
 } = require('../controllers/reservationController');
 
 const {
@@ -18,6 +20,10 @@ const reservationRouter = express.Router();
 reservationRouter.post('/', verifyToken, createReservation);
 
 reservationRouter.get('/me', verifyToken, retrieveMyReservations);
+
+reservationRouter.get('/history', verifyToken, retrieveVolunteerHistory);
+
+reservationRouter.get('/reports', verifyAdmin, retrieveAttendanceReports);
 
 reservationRouter.delete('/:id', verifyToken, cancelReservation);
 
