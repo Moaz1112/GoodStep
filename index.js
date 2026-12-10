@@ -7,6 +7,7 @@ const authRouter = require('./routes/authRouter');
 const userRouter = require('./routes/userRouter');
 const activityRouter = require('./routes/activityRouter');
 const reservationRouter = require('./routes/reservationRouter');
+const donationRouter = require('./routes/donationRouter');
 
 const app = express();
 
@@ -29,7 +30,6 @@ app.use('/auth', limiter, authRouter);
 app.use('/users', userRouter);
 app.use('/activities', activityRouter);
 app.use('/reservations', reservationRouter);
+app.use('/donations', donationRouter);
 
-module.exports = {
-    app
-};
+module.exports = { app };
