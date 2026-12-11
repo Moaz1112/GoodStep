@@ -26,10 +26,42 @@ const createDonation = async (req, res) => {
         });
     }
 
+    if (cause !== 'Food Support' &&
+        cause !== 'Community Support' &&
+        cause !== 'General Donation') {
+        return res.status(400).json({
+            message: "Invalid donation cause"
+        });
+    }
+
     if (payment_method !== 'Cash' && payment_method !== 'Card') {
         return res.status(400).json({
             message: "Invalid payment method"
         });
+    }
+
+    if (address.trim().length < 10) {
+        return res.status(400).json({
+            message: "Please enter a detailed collection address"
+        });
+    }
+
+    const phoneNumber = phone.trim();
+
+    if (phoneNumber.length !== 11 ||
+        phoneNumber[0] !== '0' ||
+        phoneNumber[1] !== '1') {
+        return res.status(400).json({
+            message: "Please enter a valid Egyptian phone number"
+        });
+    }
+
+    for (let i = 0; i < phoneNumber.length; i++) {
+        if (phoneNumber[i] < '0' || phoneNumber[i] > '9') {
+            return res.status(400).json({
+                message: "Phone number must contain numbers only"
+            });
+        }
     }
 
     try {
@@ -45,7 +77,7 @@ const createDonation = async (req, res) => {
             cause.trim(),
             payment_method,
             address.trim(),
-            phone.trim(),
+            phoneNumber,
             'Pending'
         ]);
 
