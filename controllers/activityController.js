@@ -86,6 +86,44 @@ const createActivity = async (req, res) => {
         });
     }
 
+    const validText = /[a-zA-Z\u0621-\u064A]/;
+
+    if (typeof title !== "string" ||
+        typeof description !== "string" ||
+        typeof cause !== "string" ||
+        typeof location !== "string" ||
+        !validText.test(title) ||
+        !validText.test(description) ||
+        !validText.test(cause) ||
+        !validText.test(location)) {
+        return res.status(400).json({
+            message: "Please enter valid activity details"
+        });
+    }
+
+    const validDate = /^\d{4}-\d{2}-\d{2}$/;
+    const today = new Date().toLocaleDateString("en-CA");
+
+    if (typeof activity_date !== "string" ||
+        !validDate.test(activity_date) ||
+        new Date(activity_date + "T00:00:00").toLocaleDateString("en-CA") !== activity_date ||
+        activity_date < today) {
+        return res.status(400).json({
+            message: "Please enter a valid activity date"
+        });
+    }
+
+    const validTime = /^([01][0-9]|2[0-3]):[0-5][0-9]$/;
+
+    if (typeof start_time !== "string" ||
+        typeof end_time !== "string" ||
+        !validTime.test(start_time) ||
+        !validTime.test(end_time)) {
+        return res.status(400).json({
+            message: "Please enter time in HH:MM format"
+        });
+    }
+
     if (!Number.isSafeInteger(Number(capacity)) || Number(capacity) <= 0) {
         return res.status(400).json({
             message: "Invalid capacity"
@@ -107,10 +145,10 @@ const createActivity = async (req, res) => {
         `;
 
         const [result] = await db.query(query, [
-            title,
-            description,
-            cause,
-            location,
+            title.trim(),
+            description.trim(),
+            cause.trim(),
+            location.trim(),
             activity_date,
             start_time,
             end_time,
@@ -153,6 +191,42 @@ const updateActivityById = async (req, res) => {
         !activity_date || !start_time || !end_time || !capacity) {
         return res.status(400).json({
             message: "Please provide all required fields"
+        });
+    }
+
+    const validText = /[a-zA-Z\u0621-\u064A]/;
+
+    if (typeof title !== "string" ||
+        typeof description !== "string" ||
+        typeof cause !== "string" ||
+        typeof location !== "string" ||
+        !validText.test(title) ||
+        !validText.test(description) ||
+        !validText.test(cause) ||
+        !validText.test(location)) {
+        return res.status(400).json({
+            message: "Please enter valid activity details"
+        });
+    }
+
+    const validDate = /^\d{4}-\d{2}-\d{2}$/;
+
+    if (typeof activity_date !== "string" ||
+        !validDate.test(activity_date) ||
+        new Date(activity_date + "T00:00:00").toLocaleDateString("en-CA") !== activity_date) {
+        return res.status(400).json({
+            message: "Please enter a valid activity date"
+        });
+    }
+
+    const validTime = /^([01][0-9]|2[0-3]):[0-5][0-9]$/;
+
+    if (typeof start_time !== "string" ||
+        typeof end_time !== "string" ||
+        !validTime.test(start_time) ||
+        !validTime.test(end_time)) {
+        return res.status(400).json({
+            message: "Please enter time in HH:MM format"
         });
     }
 
@@ -214,10 +288,10 @@ const updateActivityById = async (req, res) => {
         `;
 
         await connection.query(query, [
-            title,
-            description,
-            cause,
-            location,
+            title.trim(),
+            description.trim(),
+            cause.trim(),
+            location.trim(),
             activity_date,
             start_time,
             end_time,
